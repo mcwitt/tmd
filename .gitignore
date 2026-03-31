@@ -17,3 +17,8 @@ pytest-artifacts/
 # Nsys profiling files
 *.sqlite
 *.nsys-rep
+
+# Nix / direnv
+.direnv/
+.pre-commit-config.yaml
+result

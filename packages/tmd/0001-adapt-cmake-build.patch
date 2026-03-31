@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Matt Wittmann <matt@tmd.dev>
+Date: Mon, 31 Mar 2026 00:00:00 +0000
+Subject: [PATCH] Adapt cmake build for Nix
+
+* Use Eigen3 and pybind11 from Nix instead of git-cloned vendored copies
+* Remove -Werror from CXX flags (warnings from eigen)
+* Remove CUDA_ARCH default setting (passed via CMAKE_ARGS)
+---
+ tmd/cpp/CMakeLists.txt | 29 +++++------------------------
+ 1 file changed, 5 insertions(+), 24 deletions(-)
+
+diff --git a/tmd/cpp/CMakeLists.txt b/tmd/cpp/CMakeLists.txt
+index 1234567..abcdefg 100644
+--- a/tmd/cpp/CMakeLists.txt
++++ b/tmd/cpp/CMakeLists.txt
+@@ -25,6 +25,9 @@ find_package(CUDAToolkit REQUIRED)
+
+ set(PYBIND11_PYTHON_VERSION ${Python_VERSION} CACHE STRING "Which version of python we're building wrappers against")
+
++find_package(Eigen3 3.3 REQUIRED NO_MODULE)
++find_package(pybind11 REQUIRED)
++
+ set(DEBUG_BUILD "$ENV{DEBUG_BUILD}")
+
+ set(COMMON_COMPILER_FLAGS "-Wall -Wextra")
+@@ -35,7 +38,7 @@ else()
+ endif()
+
+
+-string(APPEND CMAKE_CXX_FLAGS "${COMMON_COMPILER_FLAGS} -Werror -Wdouble-promotion")
++string(APPEND CMAKE_CXX_FLAGS "${COMMON_COMPILER_FLAGS}")
+ string(APPEND CMAKE_CUDA_FLAGS ${COMMON_COMPILER_FLAGS})
+
+ string(APPEND CMAKE_CUDA_FLAGS
+@@ -65,19 +68,6 @@ list(APPEND CMAKE_INSTALL_RPATH "\$ORIGIN")
+ list(APPEND CMAKE_BUILD_RPATH "\$ORIGIN")
+
+ set(LIBRARY_NAME custom_ops)
+-set(PYBIND_SRC_DIR pybind11)
+-
+-if(NOT EXISTS ${PYBIND_SRC_DIR})
+-  execute_process(COMMAND git clone --depth 1 --branch v2.13.6 https://github.com/pybind/pybind11.git ${PYBIND_SRC_DIR})
+-endif()
+-
+-set(EIGEN_SRC_DIR eigen)
+-if(NOT EXISTS ${EIGEN_SRC_DIR})
+-  execute_process(COMMAND git clone --depth 1 --branch 3.3.9 https://gitlab.com/libeigen/eigen.git ${EIGEN_SRC_DIR})
+-endif()
+-
+-add_subdirectory(${CMAKE_CURRENT_BINARY_DIR}/${PYBIND_SRC_DIR} ${CMAKE_CURRENT_BINARY_DIR}/${PYBIND_SRC_DIR})
+-
+
+ # Disable warnings on vendored files
+ file(
+@@ -161,17 +151,10 @@ include_directories(SYSTEM ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES})
+ if(CUDAToolkit_VERSION VERSION_GREATER_EQUAL "13.0")
+   include_directories(SYSTEM ${CMAKE_CUDA_TOOLKIT_INCLUDE_DIRECTORIES}/cccl/)
+ endif()
+-include_directories(SYSTEM ${CMAKE_CURRENT_BINARY_DIR}/${EIGEN_SRC_DIR})
++include_directories(SYSTEM ${EIGEN3_INCLUDE_DIRS})
+
+ set_property(TARGET ${LIBRARY_NAME} PROPERTY CUDA_STANDARD 17)
+
+-if (NOT CUDA_ARCH)
+-  set(CUDA_ARCH "native")
+-endif()
+-message("Cuda Arch: " ${CUDA_ARCH})
+-set_property(TARGET ${LIBRARY_NAME} PROPERTY CUDA_ARCHITECTURES ${CUDA_ARCH})
+-unset(CUDA_ARCH CACHE)
+-
+ target_link_libraries(${LIBRARY_NAME} PRIVATE -lcurand)
+ set_target_properties(${LIBRARY_NAME} PROPERTIES PREFIX "")
+
+--
+2.47.2
